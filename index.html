@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전국대회 준비 성경퀴즈</title>
+<style>
+  :root { --bg:#f4f1e8; --card:#fffdf8; --ink:#26241f; --sub:#6d6759; --line:#ddd6c4; --main:#2f5d50; --ok:#1d7a46; --okbg:#e4f3e8; --no:#b3372c; --nobg:#fbe9e6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif; line-height:1.65; word-break:keep-all; overflow-wrap:break-word; }
+  main { max-width:640px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { margin:0; font-size:1.6rem; color:var(--main); }
+  .sub { margin:0 0 16px; color:var(--sub); font-size:.9rem; }
+  .cheer { margin:6px 0; display:inline-block; background:#ffe7a8; border-radius:99px; padding:4px 14px; font-weight:700; }
+  .status { display:flex; justify-content:space-between; gap:8px; font-size:.9rem; color:var(--sub); }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin:6px 0 14px; }
+  .bar i { display:block; height:100%; background:var(--main); width:0; transition:width .2s; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .tag { display:inline-block; font-size:.8rem; font-weight:700; color:#fff; background:var(--main); border-radius:99px; padding:2px 12px; }
+  .q { font-size:1.2rem; font-weight:700; margin:12px 0; }
+  .box { background:#f6f2e6; border-radius:10px; padding:12px 14px; margin:0 0 12px; }
+  .box p { margin:2px 0; }
+  .opts { display:grid; gap:8px; margin-bottom:14px; }
+  .opts.ox { grid-template-columns:1fr 1fr; }
+  button { font:inherit; cursor:pointer; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--ink); padding:10px 14px; }
+  button:hover:not(:disabled) { border-color:var(--main); }
+  button:disabled { cursor:default; color:var(--sub); }
+  .opts button { text-align:left; }
+  .opts.ox button { text-align:center; font-size:1.5rem; font-weight:700; }
+  input[type=text], textarea { font:inherit; font-size:1.1rem; width:100%; padding:12px; border:2px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
+  input:focus, textarea:focus, button:focus-visible { outline:3px solid #9fc3b7; outline-offset:1px; }
+  textarea { min-height:150px; resize:vertical; }
+  .field { display:block; margin-bottom:8px; }
+  .field span { display:block; font-size:.85rem; color:var(--sub); }
+  .row { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .primary { background:var(--main); border-color:var(--main); color:#fff; font-weight:700; flex:1; }
+  .hint { color:var(--no); font-size:.9rem; min-height:1.4em; margin-top:6px; }
+  .result { margin-top:14px; border-radius:12px; padding:14px; }
+  .result.ok { background:var(--okbg); }
+  .result.no { background:var(--nobg); }
+  .result b.head { font-size:1.15rem; }
+  .result.ok b.head { color:var(--ok); }
+  .result.no b.head { color:var(--no); }
+  .result p { margin:6px 0 0; }
+  .miss { background:#ffd9a0; border-radius:3px; }
+  .tools { display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:.9rem; color:var(--sub); gap:8px; flex-wrap:wrap; }
+  footer { margin-top:28px; font-size:.78rem; color:var(--sub); text-align:center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>전국대회 준비 성경퀴즈</h1>
+  <p class="cheer">📣 조예지 · 김예준 · 김이레 화이팅!</p>
+  <p class="sub">12월 27일 예비시험 · 킹덤스토리 2-1, 2-2 · 전체 45문제 반복</p>
+  <div class="status"><span id="where"></span><span id="score"></span></div>
+  <div class="bar"><i id="progress"></i></div>
+  <section class="card" id="card"></section>
+  <div class="tools">
+    <label><input type="checkbox" id="shuffle"> 문제 순서 섞기</label>
+    <button type="button" id="reset">처음부터 다시</button>
+  </div>
+  <footer>성경 본문: 성경전서 개역개정판 © 대한성서공회</footer>
+</main>
+
+<script>
+const ox = (n, q, a, why) => ({ n, type: 'ox', q, a, why });
+const mc = (n, q, opts, a, why, box) => ({ n, type: 'mc', q, opts, a, why, box });
+const verse = (n, ref, a) => ({ n, type: 'verse', q: ref + ' 말씀을 바르게 쓰세요.', a, why: ref });
+
+const QUESTIONS = [
+  ox(1, '사실상 이스라엘의 마지막 사사였던 사무엘은 “하나님이 들으셨다.”는 이름의 의미를 가지고 있어요.', 'O', '사무엘상 1장 20절'),
+  ox(2, '다윗의 아들 솔로몬은 이스라엘의 두 번째 왕이에요.', 'X', '사울 → 다윗 → 솔로몬, 세 번째 왕이에요.'),
+  ox(3, '여로보암은 금송아지 두 개를 단과 벧엘에 두고 백성들이 절하게 했어요.', 'O', '열왕기상 12장 28~30절'),
+  ox(4, '르호보암과 백성들이 왕을 찾아와 힘든 노동과 버거운 세금을 가볍게 해달라고 요청했어요.', 'X', '여로보암과 백성들이 르호보암 왕을 찾아갔어요. (열왕기상 12장 3~4절)'),
+  ox(5, '하나님은 엘리야에게 두로에 있는 사르밧으로 가라고 하셨어요.', 'X', '두로가 아니라 시돈에 속한 사르밧이에요. (열왕기상 17장 9절)'),
+  ox(6, '아람 장군 나아만은 요단강에서 8번 목욕해서 나병을 고쳤어요.', 'X', '7번이에요. (열왕기하 5장 14절)'),
+  ox(7, '하나님은 히스기야 왕이 기도했을 때 예레미야 선지자를 보내셔서 두려워하지 말라고 말씀해 주셨어요.', 'X', '이사야 선지자예요. (열왕기하 19장)'),
+  ox(8, '요시야 왕은 8살에 왕위에 오른 다윗의 길을 걸었던 마지막 유다 왕이었어요.', 'O', '열왕기하 22장 1~2절'),
+  ox(9, '하나님은 심판을 받은 이스라엘이 황폐해질 때도 거룩한 씨, 그루터기와 같이 남은 백성으로 이스라엘을 구원하시겠다고 약속하셨어요.', 'O', '이사야 6장 13절'),
+  ox(10, '예레미야 선지자는 이스라엘 백성들이 바벨론으로 끌려가 무려 40년 동안 왕을 섬길 것이라고 말했어요.', 'X', '70년이에요. (예레미야 25장 11절)'),
+
+  mc(11, '사울왕은 하나님의 말씀에 순종하지 않았어요. 다음 중 틀린 것은 무엇인가요?', [
+    '하나님은 아말렉의 모든 소유를 없애라고 명령하셨어요.',
+    '사울왕은 하찮은 것은 없애고 좋은 것은 남겨왔어요.',
+    '하나님은 말씀을 버린 사울 왕을 버리셨어요.',
+    '사울왕은 백성들보다 하나님을 두려워했어요.'], 4, '사울은 백성을 두려워했어요. (사무엘상 15장 24절)'),
+  mc(12, '솔로몬의 성전 건축 후의 일이다. 순서를 정하시오.', ['b-a-c-e-d', 'b-c-a-e-d', 'b-e-a-c-d', 'b-e-c-a-d'], 3,
+    '백성을 모음 → 제사 → 구름 → 찬양과 기도 → 불 (역대하 5~7장)',
+    ['a. 성전이 구름으로 가득했다.', 'b. 백성들을 모았다.', 'c. 솔로몬왕은 찬양하고 기도했다.', 'd. 하나님은 불을 내리셔서 기도 들으신 것을 보여주셨다.', 'e. 셀 수 없는 양과 소로 제사를 드렸다.']),
+  mc(13, '하나님은 다윗을 위해 보복해 주셨어요. 다음 중 틀린 것은 무엇인가요?', [
+    '하나님은 다윗의 믿음대로 사울을 심판하셨어요.',
+    '사울은 아말렉과의 전투에서 화살에 맞았어요.',
+    '사울은 결국 자기 칼에 엎드러져 스스로 죽고 말았어요.',
+    '하나님은 말씀에 순종한 다윗을 높여 주셨어요.'], 2, '블레셋과의 전투였어요. (사무엘상 31장)'),
+  mc(14, '다윗은 하나님이 왕이심을 드러냈어요. 다음 중 틀린 것은 무엇인가요?', [
+    '다윗은 언약궤를 옮길 때 뛰면서 기뻐했어요.',
+    '다윗은 언약궤를 옮길 때 춤을 췄어요.',
+    '다윗은 언약궤를 옮길 때 환호하며 하나님을 찬양했어요.',
+    '언약궤를 옮길 때 모든 백성들은 금식을 하며 기도했어요.'], 4, '기뻐하며 옮겼어요. (사무엘하 6장)'),
+  mc(15, '하나님은 다윗을 견고하게 하시겠다고 약속하셨어요. 다음 중 틀린 것은 무엇인가요?', [
+    '하나님은 다윗을 높여주겠다고 약속하셨어요.',
+    '하나님은 다윗을 특별한 곳에 심어주겠다고 약속하셨어요.',
+    '하나님은 다윗을 건강하게 해주겠다고 약속하셨어요.',
+    '하나님은 다윗을 보호해 주겠다고 약속하셨어요.'], 3, '사무엘하 7장 8~11절'),
+  mc(16, '다음 중 엘리사의 사역이 아닌 것은?', [
+    '겉옷으로 강물을 치자 강물이 갈라졌어요.',
+    '사르밧 과부의 집에 기름과 가루가 끊어지지 않았어요.',
+    '보리떡 20개와 채소 조금을 가지고 100명이 넘는 사람을 배부르게 먹게 했어요.',
+    '수넴 여인의 아들을 살렸어요.'], 2, '사르밧 과부의 일은 엘리야의 사역이에요. (열왕기상 17장)'),
+  mc(17, '엘리야와 바알을 섬기는 자들이 대결했던 장소와 바알을 섬기던 자들의 수를 고르시오.', ['갈멜산, 450', '시내산, 550', '갈보아산, 450', '헤르몬산, 550'], 1, '열왕기상 18장 19~22절'),
+  mc(18, '솔로몬은 하나님의 명령을 따르지 않았어요. 다음 중 틀린 것은 무엇인가요?', [
+    '솔로몬은 많은 다른 여자들과 결혼했어요.',
+    '솔로몬은 이방 아내들이 이방신을 섬기게 했어요.',
+    '솔로몬은 우상들에게 제사하는 왕이 되고 말았어요.',
+    '솔로몬은 하나님의 말씀을 버리지 않았어요.'], 4, '열왕기상 11장'),
+  mc(19, '하나님은 여로보암 왕에게 경고의 말씀을 하셨어요. 다음 중 틀린 것은 무엇인가요?', [
+    '요시야가 제단을 무너뜨릴 것이라고 경고했어요.',
+    '제단이 갈라지고 그 위의 재가 땅에 쏟아질 것이라고 경고했어요.',
+    '여로보암은 하나님의 사람을 잡으려고 했어요.',
+    '여로보암은 다리가 마비되어 움직일 수 없었어요.'], 4, '다리가 아니라 손이 말랐어요. (열왕기상 13장 4절)'),
+  mc(20, '여호사밧이 다스리던 남 유다를 쳐들어온 나라가 아닌 곳은 어디인가요?', ['모압', '애굽', '암몬', '마온'], 2, '역대하 20장 1절'),
+  mc(21, '나아만에 관한 설명 중 틀린 것은 무엇인가요?', [
+    '나아만은 아람의 군대 장관이었어요.',
+    '나아만은 나병 환자였어요.',
+    '나아만의 어린 여종은 북이스라엘 사람이었어요.',
+    '나아만은 엘리야에 대한 소문을 들었어요.'], 4, '엘리야가 아니라 엘리사예요. (열왕기하 5장)'),
+  mc(22, '요시야에 관한 설명 중 틀린 것은 무엇인가요?', [
+    '요시야는 바알과 아세라와 여러 신상들을 만들었어요.',
+    '요시야는 낡은 성전을 깨끗하게 수리했어요.',
+    '성전을 수리하던 중 대제사장 힐기야가 율법 책을 발견했어요.',
+    '힐기야는 서기관 사반에게 율법 책을 주어 요시야에게 전달했어요.'], 1, '요시야는 우상들을 없앴어요. (열왕기하 23장)'),
+  mc(23, '하나님은 바사 왕의 마음을 감동시키셔서 예루살렘 성전을 재건하게 하셨어요. 다음 중 틀린 것은 무엇인가요?', [
+    '고레스는 유다 포로들에게 예루살렘으로 돌아가서 성전을 다시 지으라고 명령했어요.',
+    '고레스는 다른 나라의 왕이었지만 유다 백성들이 섬기는 하나님을 인정했어요.',
+    '고레스는 성전을 지을 때 필요한 재료들을 지원해 주지 않았어요.',
+    '하나님은 예레미야에게 약속하신 대로 유다의 백성들을 회복시켜 주셨어요.'], 3, '고레스는 성전 재건을 지원했어요. (에스라 1장)'),
+  mc(24, '느헤미야가 예루살렘 성벽이 무너졌다는 소식을 듣고 나타낸 반응이 아닌 것은 무엇인가요?', [
+    '소식을 전해준 사람을 잡아 가둠.',
+    '슬퍼하며 금식함.',
+    '하나님께 기도함.',
+    '아닥사스다 왕에게 고향으로 돌아가게 해달라고 요청함.'], 1, '느헤미야 1~2장'),
+  mc(25, '욥에 관한 설명으로 틀린 것은 무엇인가요?', [
+    '욥은 하나님을 경외하는 사람이었어요.',
+    '욥은 온전하고 정직하여 악에서 떠난 사람이었어요.',
+    '욥은 고난이 왔을 때 하나님을 욕하고 부인했어요.',
+    '욥은 자신을 성결하게 하기 위해 번제를 드렸어요.'], 3, '욥은 하나님을 원망하지 않았어요. (욥기 1장 22절)'),
+  mc(26, '하나님께서 이사야를 부르셨어요. 다음 중 틀린 것은 무엇인가요?', [
+    '하나님께 부르심을 받은 이사야는 자신이 부정하다는 걸 알지 못했어요.',
+    '하나님은 이사야의 입술을 깨끗하게 해주셨어요.',
+    '하나님은 “내가 누구를 보내며 누가 우리를 위하여 갈꼬?”라고 말씀하셨어요.',
+    '이사야는 “내가 여기 있나이다 나를 보내소서”라고 대답했어요.'], 1, '이사야는 “나는 입술이 부정한 사람”이라고 고백했어요. (이사야 6장 5절)'),
+  mc(27, '다음 중 이름이 잘못 연결된 것은 무엇인가요?', ['하나냐 - 사드락', '미사엘 - 다리오', '다니엘 - 벨드사살', '아사랴 - 아벳느고'], 2, '미사엘은 메삭이에요. (다니엘 1장 7절)'),
+  mc(28, '다음 중 다니엘이 꿈속에서 본 네 짐승이 아닌 것은 무엇인가요?', ['독수리 날개가 있는 큰 사자', '갈빗대를 물고 있는 곰', '날개가 달린 하마', '열 뿔이 달린 무섭고 강한 짐승'], 3, '사자, 곰, 표범, 열 뿔 짐승이에요. (다니엘 7장)'),
+  mc(29, '다음 중 요나에 관한 설명으로 틀린 것은 무엇인가요?', [
+    '요나는 욥바라는 항구로 내려갔어요.',
+    '요나는 니느웨로 가는 배를 탔어요.',
+    '요나는 하나님의 명령을 피해 도망가려고 했어요.',
+    '요나는 사람들에 의해 폭풍이 가득한 바다에 던져졌어요.'], 2, '다시스로 가는 배를 탔어요. (요나 1장 3절)'),
+  mc(30, '예수님이 세례를 받으실 때의 내용 중 틀린 것은 무엇인가요?', [
+    '예수님은 요단강에서 세례를 받으셨어요.',
+    '예수님은 세례자 요셉에게 세례를 받으셨어요.',
+    '예수님이 세례를 받으시자 성령님이 비둘기처럼 내려오셨어요.',
+    '하나님 아버지께서 “이는 내 사랑하는 아들이요 내 기뻐하는 자라”고 말씀하셨어요.'], 2, '세례 요한에게 받으셨어요. (마태복음 3장)'),
+  mc(31, '예수님이 사단에게 시험을 받으실 때의 내용 중 틀린 것은 무엇인가요?', [
+    '마귀는 예수님께 돌을 떡으로 만들어보라고 유혹했어요.',
+    '마귀는 예수님께 성전 꼭대기에서 뛰어내려 보라고 유혹했어요.',
+    '마귀는 예수님께 삼일 만에 성전을 다시 지어보라고 유혹했어요.',
+    '마귀는 예수님께 자신에게 엎드려 절하면 모든 세상을 주겠다고 유혹했어요.'], 3, '마태복음 4장 1~11절'),
+  mc(32, '예수님의 공생애 사역이 아닌 것은 무엇인가요?', ['하나님의 말씀을 가르치심.', '각 마을의 회당을 건축하심.', '천국 복음을 전파하심.', '병든 자를 고치심.'], 2, '마태복음 4장 23절'),
+  mc(33, '예수님이 마태복음 5장에서 제자들에게 지켜야 할 율법으로 말씀하지 않으신 것은 무엇인가요?', ['살인하지 말라.', '간음하지 말라.', '거짓 맹세하지 말라.', '우상숭배하지 말라.'], 4, '마태복음 5장 21, 27, 33절'),
+  mc(34, '예수님께서 데가볼리 지역의 광야에서 4천 명을 먹이실 때 제자들이 가지고 있던 음식의 양은 얼마였나요?', ['떡 5개와 물고기 2마리', '떡 7개와 물고기 두어 마리 (조금)', '떡 12개와 물고기 7마리', '떡 10개와 건어물 한 자루'], 2, '마태복음 15장 34절'),
+  mc(35, '다음은 몇 장 몇 절에 기록된 말씀인가요?', ['누가복음 10장 25절', '누가복음 10장 26절', '누가복음 10장 27절', '누가복음 10장 28절'], 3, '누가복음 10장 27절',
+    ['“대답하여 이르되 네 마음을 다하며 목숨을 다하며 힘을 다하며 뜻을 다하여 주 너의 하나님을 사랑하고 또한 네 이웃을 네 자신 같이 사랑하라 하였나이다.”']),
+
+  { n: 36, type: 'blanks', q: '시편 1편, 13편, 23편, 100편은 각각 무슨 종류의 시편인가요?',
+    labels: ['시편 1편', '시편 13편', '시편 23편', '시편 100편'],
+    a: [['지혜시', '지혜', '교훈시', '교훈'], ['탄식시', '탄식', '탄원시', '탄원', '간구시', '간구', '애가'], ['신뢰시', '신뢰', '의지시', '의지', '확신시', '확신'], ['감사시', '감사', '찬양시', '찬양', '찬송시', '찬송']],
+    show: '1편 지혜시, 13편 탄식시, 23편 신뢰시, 100편 감사(찬양)시', why: '' },
+  { n: 37, type: 'keyword', q: '하나님은 다윗과 언약을 맺으셨어요. 그 언약의 내용은 무엇인가요?',
+    a: [['영원'], ['왕', '나라', '자손', '후손', '집', '위']],
+    show: '다윗의 자손을 세워 그의 집과 나라와 왕위를 영원히 견고하게 하시겠다.', why: '사무엘하 7장 12~16절' },
+  { n: 38, type: 'blanks', q: '욥의 세 친구의 이름을 쓰시오.', unordered: true, contains: true,
+    labels: ['친구 1', '친구 2', '친구 3'], a: [['엘리바스'], ['빌닷'], ['소발']],
+    show: '엘리바스, 빌닷, 소발', why: '욥기 2장 11절' },
+  { n: 39, type: 'blanks', q: '다니엘서 7장 14절입니다. 괄호 안에 들어갈 말을 쓰시오.',
+    box: ['“그에게 (①)와 (②)과 (③)를 주고 (④)과 나라들과 다른 언어를 말하는 모든 자들이 그를 섬기게 하였으니 그의 권세는 소멸되지 아니하는 영원한 권세요 그의 나라는 멸망하지 아니할 것이니라.”'],
+    labels: ['①', '②', '③', '④'], a: [['권세'], ['영광'], ['나라'], ['모든백성']],
+    show: '① 권세 ② 영광 ③ 나라 ④ 모든 백성', why: '다니엘 7장 14절' },
+  { n: 40, type: 'blanks', q: '이사야 9장 6절 말씀입니다. 괄호 안에 들어갈 말을 쓰시오.',
+    box: ['“이는 한 아기가 우리에게 났고 한 아들을 우리에게 주신 바 되었는데 그의 어깨에는 정사를 메었고 그의 이름은 (①)라, (②)라, (③)이라, (④)라, (⑤)이라 할 것임이라.”'],
+    labels: ['①', '②', '③', '④', '⑤'], a: [['기묘자'], ['모사'], ['전능하신하나님'], ['영존하시는아버지'], ['평강의왕']],
+    show: '① 기묘자 ② 모사 ③ 전능하신 하나님 ④ 영존하시는 아버지 ⑤ 평강의 왕', why: '이사야 9장 6절' },
+
+  verse(41, '역대하 7장 14절', '내 이름으로 일컫는 내 백성이 그들의 악한 길에서 떠나 스스로 낮추고 기도하여 내 얼굴을 찾으면 내가 하늘에서 듣고 그들의 죄를 사하고 그들의 땅을 고칠지라'),
+  verse(42, '역대하 34장 31절', '왕이 자기 처소에 서서 여호와 앞에서 언약을 세우되 마음을 다하고 목숨을 다하여 여호와를 순종하고 그의 계명과 법도와 율례를 지켜 이 책에 기록된 언약의 말씀을 이루리라 하고'),
+  verse(43, '욥기 1장 21절', '이르되 내가 모태에서 알몸으로 나왔사온즉 또한 알몸이 그리로 돌아가올지라 주신 이도 여호와시요 거두신 이도 여호와시오니 여호와의 이름이 찬송을 받으실지니이다 하고'),
+  verse(44, '이사야 6장 8절', '내가 또 주의 목소리를 들으니 주께서 이르시되 내가 누구를 보내며 누가 우리를 위하여 갈꼬 하시니 그 때에 내가 이르되 내가 여기 있나이다 나를 보내소서 하였더니'),
+  verse(45, '예레미야 31장 33절', '그러나 그 날 후에 내가 이스라엘 집과 맺을 언약은 이러하니 곧 내가 나의 법을 그들의 속에 두며 그들의 마음에 기록하여 나는 그들의 하나님이 되고 그들은 내 백성이 될 것이라 여호와의 말씀이니라')
+];
+
+const KIND = { ox: 'O / X', mc: '객관식', blanks: '단답형', keyword: '단답형', verse: '말씀 쓰기' };
+const NUM = ['①', '②', '③', '④'];
+const STORE = 'bible-quiz-v1';
+const $ = id => document.getElementById(id);
+const norm = s => s.normalize('NFC').replace(/[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, '');
+
+function el(tag, props = {}, ...kids) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids.filter(k => k !== null && k !== undefined));
+  return node;
+}
+
+/* ---------- 진행 상태 ---------- */
+let state;
+
+function makeOrder(shuffle) {
+  const order = QUESTIONS.map((_, i) => i);
+  if (shuffle) {
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+  }
+  return order;
+}
+
+function newRound(round, shuffle) {
+  return { round, shuffle, order: makeOrder(shuffle), pos: 0, correct: 0, wrong: [] };
+}
+
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {}
+}
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE));
+    if (s && Array.isArray(s.order) && s.order.length === QUESTIONS.length) return s;
+  } catch (e) {}
+  return newRound(1, false);
+}
+
+function updateStatus() {
+  const total = QUESTIONS.length;
+  const done = Math.min(state.pos, total);
+  $('where').textContent = `${state.round}회차 · ${Math.min(state.pos + 1, total)} / ${total}`;
+  $('score').textContent = `맞음 ${state.correct} · 틀림 ${state.wrong.length}`;
+  $('progress').style.width = (done / total * 100) + '%';
+}
+
+/* ---------- 채점: {ok} 또는 {retry: 안내문} ---------- */
+function gradeOX(q, raw) {
+  const v = raw.trim().toLowerCase();
+  // 한글 자판에서 o 키는 ㅐ, x 키는 ㅌ
+  let got = null;
+  if (/^(o|○|⭕|0|ㅇ|ㅐ|ㅒ|오|동그라미|맞음|맞아|맞아요|맞다)$/.test(v)) got = 'O';
+  else if (/^(x|×|✕|❌|ㅌ|엑스|틀림|틀려|틀려요|틀렸다|아니|아니요)$/.test(v)) got = 'X';
+  return got ? { ok: got === q.a } : { retry: 'O 또는 X를 입력해 주세요.' };
+}
+
+function gradeMC(q, raw) {
+  let v = raw.trim().replace(/[①②③④]/g, c => NUM.indexOf(c) + 1).replace(/\s*번$/, '');
+  if (/^[1-4]$/.test(v)) return { ok: Number(v) === q.a };
+  const i = q.opts.findIndex(o => norm(o) === norm(raw));
+  return i >= 0 ? { ok: i + 1 === q.a } : { retry: '1, 2, 3, 4 중 하나를 입력해 주세요.' };
+}
+
+function gradeBlanks(q, values) {
+  if (values.some(v => !norm(v))) return { retry: '빈칸을 모두 채워 주세요. 모르면 “정답 보기”를 눌러요.' };
+  const match = (value, answers) => {
+    const v = norm(value);
+    return answers.some(a => q.contains ? v.includes(a) : ['', '라', '이라', '와', '과', '를', '을'].some(end => v === a + end));
+  };
+  if (q.unordered) {
+    const left = q.a.slice();
+    for (const v of values) {
+      const i = left.findIndex(answers => match(v, answers));
+      if (i < 0) return { ok: false };
+      left.splice(i, 1);
+    }
+    return { ok: true };
+  }
+  return { ok: values.every((v, i) => match(v, q.a[i])) };
+}
+
+function gradeKeyword(q, raw) {
+  const v = norm(raw);
+  if (!v) return { retry: '답을 입력해 주세요.' };
+  return { ok: q.a.every(group => group.some(word => v.includes(word))) };
+}
+
+function gradeVerse(q, raw) {
+  if (!norm(raw)) return { retry: '말씀을 입력해 주세요.' };
+  return { ok: norm(raw) === norm(q.a) };
+}
+
+/* 정답 말씀에서 빠졌거나 틀린 글자를 표시 (최장 공통 부분수열) */
+function diffVerse(answer, typed) {
+  const a = norm(answer), b = norm(typed);
+  const t = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const hit = new Array(a.length).fill(false);
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (a[i] === b[j]) { hit[i] = true; i++; j++; }
+    else if (t[i + 1][j] >= t[i][j + 1]) i++;
+    else j++;
+  }
+  const p = el('p');
+  let k = 0;
+  for (const ch of answer) {
+    if (!norm(ch)) p.append(ch);
+    else p.append(hit[k++] ? ch : el('span', { className: 'miss', textContent: ch }));
+  }
+  return { node: p, percent: Math.floor(t[0][0] / Math.max(a.length, b.length) * 100) };
+}
+
+function answerText(q) {
+  if (q.type === 'ox') return q.a;
+  if (q.type === 'mc') return `${NUM[q.a - 1]} ${q.opts[q.a - 1]}`;
+  if (q.type === 'verse') return q.a;
+  return q.show;
+}
+
+/* ---------- 화면 ---------- */
+function showQuestion() {
+  if (state.pos >= QUESTIONS.length) return showRoundEnd();
+  updateStatus();
+  const q = QUESTIONS[state.order[state.pos]];
+  const card = $('card');
+  const form = el('form', { autocomplete: 'off', noValidate: true });
+  const hint = el('div', { className: 'hint' });
+  const result = el('div');
+  hint.setAttribute('aria-live', 'polite');
+  result.setAttribute('aria-live', 'polite');
+  let fields = [];
+  let answered = false;
+  let answeredAt = 0;
+
+  card.replaceChildren(
+    el('span', { className: 'tag', textContent: `${q.n}번 · ${KIND[q.type]}` }),
+    el('div', { className: 'q', textContent: q.q })
+  );
+  if (q.box) card.append(el('div', { className: 'box' }, ...q.box.map(t => el('p', { textContent: t }))));
+
+  if (q.type === 'ox' || q.type === 'mc') {
+    const labels = q.type === 'ox' ? ['O', 'X'] : q.opts.map((o, i) => `${NUM[i]} ${o}`);
+    form.append(el('div', { className: 'opts' + (q.type === 'ox' ? ' ox' : '') }, ...labels.map((text, i) =>
+      el('button', { type: 'button', textContent: text, onclick: () => {
+        fields[0].value = q.type === 'ox' ? text : String(i + 1);
+        form.requestSubmit();
+      } }))));
+    const input = el('input', { type: 'text', placeholder: q.type === 'ox' ? 'O 또는 X 입력' : '번호 입력 (1~4)' });
+    input.setAttribute('aria-label', '정답');
+    if (q.type === 'mc') input.inputMode = 'numeric';
+    fields = [input];
+    form.append(input);
+  } else if (q.type === 'blanks') {
+    fields = q.labels.map(label => {
+      const input = el('input', { type: 'text' });
+      form.append(el('label', { className: 'field' }, el('span', { textContent: label }), input));
+      return input;
+    });
+  } else {
+    const area = el('textarea', { placeholder: q.type === 'verse' ? '말씀을 입력하세요 (띄어쓰기와 문장부호는 채점하지 않아요)' : '답을 입력하세요' });
+    area.setAttribute('aria-label', '정답');
+    // 한글 조합이 끝난 뒤 한 번만 제출. Shift+Enter 는 줄바꿈
+    area.addEventListener('beforeinput', e => {
+      if (e.inputType === 'insertLineBreak' && !area.dataset.shift) { e.preventDefault(); form.requestSubmit(); }
+    });
+    area.addEventListener('keydown', e => { area.dataset.shift = e.shiftKey ? '1' : ''; });
+    fields = [area];
+    form.append(area);
+  }
+
+  const submit = el('button', { type: 'submit', className: 'primary', textContent: '확인' });
+  const giveUp = el('button', { type: 'button', textContent: '정답 보기', onclick: () => finish(false, true) });
+  const actions = el('div', { className: 'row' }, submit, giveUp);
+  form.append(hint, actions);
+  card.append(form, result);
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    if (answered) return;
+    const values = fields.map(f => f.value);
+    const graded = q.type === 'ox' ? gradeOX(q, values[0])
+      : q.type === 'mc' ? gradeMC(q, values[0])
+      : q.type === 'blanks' ? gradeBlanks(q, values)
+      : q.type === 'keyword' ? gradeKeyword(q, values[0])
+      : gradeVerse(q, values[0]);
+    if (graded.retry) { hint.textContent = graded.retry; return; }
+    finish(graded.ok, false);
+  });
+
+  function finish(ok, gaveUp) {
+    if (answered) return;
+    answered = true;
+    answeredAt = Date.now();
+    if (ok) state.correct++; else state.wrong.push(q.n);
+    state.pos++;
+    save();                       // 새로고침해도 다음 문제부터
+    state.pos--;
+    updateStatus();
+    hint.textContent = '';
+    actions.remove();
+    form.querySelectorAll('input, textarea, button').forEach(x => x.disabled = true);
+
+    const head = el('b', { className: 'head', textContent: ok ? '정답이에요! 🎉' : gaveUp ? '정답을 확인해요' : '아쉬워요, 틀렸어요' });
+    result.className = 'result ' + (ok ? 'ok' : 'no');
+    result.replaceChildren(head);
+    if (q.type === 'verse') {
+      if (ok || gaveUp) result.append(el('p', { textContent: q.a }));
+      else {
+        const d = diffVerse(q.a, fields[0].value);
+        result.append(el('p', { textContent: `${d.percent}% 맞았어요. 색칠한 글자를 다시 확인해요.` }), d.node);
+      }
+    } else {
+      result.append(el('p', { textContent: '정답: ' + answerText(q) }));
+    }
+    if (q.why) result.append(el('p', { textContent: q.why }));
+
+    const next = el('button', { type: 'button', className: 'primary', textContent: '다음 문제 (Enter)' });
+    next.onclick = () => {
+      if (Date.now() - answeredAt < 350) return;   // Enter 두 번 입력 방지
+      state.pos++;
+      save();
+      showQuestion();
+    };
+    const row = el('div', { className: 'row' }, next);
+    if (!ok && !gaveUp) {
+      const accept = el('button', { type: 'button', textContent: '맞은 걸로 하기', onclick: () => {
+        state.correct++;
+        state.wrong.pop();
+        state.pos++; save(); state.pos--;
+        updateStatus();
+        head.textContent = '정답으로 인정했어요';
+        result.className = 'result ok';
+        accept.remove();
+        next.focus();
+      } });
+      row.append(accept);
+    }
+    result.append(row);
+    next.focus({ preventScroll: true });
+    result.scrollIntoView({ block: 'nearest' });
+  }
+
+  fields[0].focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function showRoundEnd() {
+  updateStatus();
+  $('where').textContent = `${state.round}회차 완료`;
+  const wrong = [...state.wrong].sort((a, b) => a - b);
+  const next = el('button', { type: 'button', className: 'primary', textContent: `${state.round + 1}회차 시작 (Enter)` });
+  const shownAt = Date.now();
+  next.onclick = () => {
+    if (Date.now() - shownAt < 350) return;
+    state = newRound(state.round + 1, state.shuffle);
+    save();
+    showQuestion();
+  };
+  $('card').replaceChildren(
+    el('div', { className: 'q', textContent: `${state.round}회차를 마쳤어요! 👏` }),
+    el('p', { textContent: `${QUESTIONS.length}문제 중 ${state.correct}문제를 맞혔어요.` }),
+    el('p', { textContent: wrong.length ? `다시 볼 문제: ${wrong.join(', ')}번` : '모두 맞혔어요!' }),
+    el('div', { className: 'row' }, next)
+  );
+  next.focus();
+}
+
+$('shuffle').addEventListener('change', e => {
+  state = newRound(state.round, e.target.checked);
+  save();
+  showQuestion();
+});
+
+$('reset').addEventListener('click', () => {
+  if (!confirm('1회차 1번 문제부터 다시 시작할까요?')) return;
+  state = newRound(1, $('shuffle').checked);
+  save();
+  showQuestion();
+});
+
+state = load();
+$('shuffle').checked = state.shuffle;
+showQuestion();
+</script>
+</body>
+</html>
