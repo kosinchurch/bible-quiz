@@ -43,6 +43,7 @@
   .result.no b.head { color:var(--no); }
   .result p { margin:6px 0 0; }
   .miss { background:#ffd9a0; border-radius:3px; }
+  .total { font-size:2.4rem; font-weight:800; color:var(--main); text-align:center; margin:8px 0; }
   .tools { display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:.9rem; color:var(--sub); gap:8px; flex-wrap:wrap; }
   footer { margin-top:28px; font-size:.78rem; color:var(--sub); text-align:center; }
 </style>
@@ -204,6 +205,19 @@ const STORE = 'bible-quiz-v1';
 const $ = id => document.getElementById(id);
 const norm = s => s.normalize('NFC').replace(/[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, '');
 
+/* 시험지 배점: 1~10번 1점, 11~35번 2점, 36~39번 3점, 40~45번 5점 */
+const points = n => n <= 10 ? 1 : n <= 35 ? 2 : n <= 39 ? 3 : 5;
+const TOTAL = QUESTIONS.reduce((sum, q) => sum + points(q.n), 0);
+
+/* 이번 회차에서 지금까지 푼 문제 중 맞힌 문제의 점수 합 */
+function score() {
+  const answered = state.correct + state.wrong.length;
+  return state.order.slice(0, answered)
+    .map(i => QUESTIONS[i].n)
+    .filter(n => !state.wrong.includes(n))
+    .reduce((sum, n) => sum + points(n), 0);
+}
+
 function el(tag, props = {}, ...kids) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...kids.filter(k => k !== null && k !== undefined));
@@ -244,7 +258,7 @@ function updateStatus() {
   const total = QUESTIONS.length;
   const done = Math.min(state.pos, total);
   $('where').textContent = `${state.round}회차 · ${Math.min(state.pos + 1, total)} / ${total}`;
-  $('score').textContent = `맞음 ${state.correct} · 틀림 ${state.wrong.length}`;
+  $('score').replaceChildren(el('b', { textContent: `${score()}점` }), ` · 맞음 ${state.correct} · 틀림 ${state.wrong.length}`);
   $('progress').style.width = (done / total * 100) + '%';
 }
 
@@ -339,7 +353,7 @@ function showQuestion() {
   let answeredAt = 0;
 
   card.replaceChildren(
-    el('span', { className: 'tag', textContent: `${q.n}번 · ${KIND[q.type]}` }),
+    el('span', { className: 'tag', textContent: `${q.n}번 · ${KIND[q.type]} · ${points(q.n)}점` }),
     el('div', { className: 'q', textContent: q.q })
   );
   if (q.box) card.append(el('div', { className: 'box' }, ...q.box.map(t => el('p', { textContent: t }))));
@@ -464,6 +478,7 @@ function showRoundEnd() {
   };
   $('card').replaceChildren(
     el('div', { className: 'q', textContent: `${state.round}회차를 마쳤어요! 👏` }),
+    el('p', { className: 'total', textContent: `${score()}점 / ${TOTAL}점` }),
     el('p', { textContent: `${QUESTIONS.length}문제 중 ${state.correct}문제를 맞혔어요.` }),
     el('p', { textContent: wrong.length ? `다시 볼 문제: ${wrong.join(', ')}번` : '모두 맞혔어요!' }),
     el('div', { className: 'row' }, next)
